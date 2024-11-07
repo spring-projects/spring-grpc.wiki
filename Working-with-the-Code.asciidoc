@@ -1,7 +1,4 @@
-
-:github: https://github.com/spring-projects-experimental/spring-grpc
-
-See the link:${github}/blob/main/CONTRIBUTING.md[CONTRIBUTING] guide for information on how to contribute issues and code changes to the project.
+See the link:https://github.com/spring-projects-experimental/spring-grpc/blob/main/CONTRIBUTING.md[CONTRIBUTING] guide for information on how to contribute issues and code changes to the project.
 
 == Using an IDE
 
