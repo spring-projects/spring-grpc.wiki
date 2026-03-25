@@ -2,14 +2,31 @@ This document is meant to help you migrate your application to Spring gRPC 1.1.
 
 NOTE: This is a preview draft of the migration guide. It will be completed when Spring gRPC 1.1 is released.
 
-== Server
+== Starters moved coordinates
+The Spring Boot starters have moved from Spring gRPC into Spring Boot as follows:
 
-=== Servlet Server
+|===
+| From | To
+| `org.springframework.grpc:spring-grpc-server-spring-boot-starter`
+| `org.springframework.boot:spring-boot-starter-grpc-server`
+
+| `org.springframework.grpc:spring-grpc-client-spring-boot-starter`
+| `org.springframework.boot:spring-boot-starter-grpc-client`
+
+| `org.springframework.grpc:spring-grpc-spring-boot-starter`
+| Removed - just include both client and server starters
+
+| `org.springframework.grpc:spring-grpc-server-web-spring-boot-starter`
+| Removed - see <<servlet-server>> section below
+|===
+
+[[servlet-server]]
+== Servlet Server
 
 To use your servlet container as a gRPC server you must now explicitly set the `server.http2.enabled` property to `true` and include the required dependencies as the `org.springframework.grpc:spring-grpc-server-web-spring-boot-starter` no longer exists.
 Follow the steps in the https://docs.spring.io/spring-grpc/reference/server.html#_servlet_server[Servlet Server] section of the reference docs.
 
-=== ServerInterceptorFilter and ServerServiceDefinitionFilter Beans
+== ServerInterceptorFilter and ServerServiceDefinitionFilter Beans
 
 In Spring gRPC 1.0:
 * Applied to in-process servers
@@ -21,7 +38,7 @@ Proposed approach:
 * Use `GrpcServerFactoryCustomizer`
 * Allow users to conditionally apply filters
 
-=== Host/Port/Address Properties
+== Host/Port/Address Properties
 
 Maintaining separate host/port properties has caused issues (e.g., Redis support).
 
@@ -38,7 +55,7 @@ spring:
       address: "${my-grpc-host}:${my-grpc-port}"
 ----
 
-=== Distinct GrpcServletRegistration Class
+== Distinct GrpcServletRegistration Class
 
 Spring Boot will introduce `GrpcServletRegistration` instead of using `DynamicRegistrationBean`.
 
@@ -46,7 +63,7 @@ Benefits:
 * Better auto-configuration control
 * Ability to stop configuration when existing beans are detected
 
-=== Internal Condition and Auto-Configuration Updates
+== Internal Condition and Auto-Configuration Updates
 
 Changes include:
 * Consolidating auto-configuration classes
@@ -54,7 +71,7 @@ Changes include:
 
 No expected user impact unless excluding configurations.
 
-=== Property Restructuring
+== Property Restructuring
 
 .New server properties
 [source,yaml]
