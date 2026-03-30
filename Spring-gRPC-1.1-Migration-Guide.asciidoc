@@ -29,12 +29,14 @@ Follow the steps in the https://docs.spring.io/spring-grpc/reference/server.html
 == ServerInterceptorFilter and ServerServiceDefinitionFilter Beans
 
 In Spring gRPC 1.0:
+
 * Applied to in-process servers
 * Not applied to regular servers
 
 This is inconsistent with Spring Boot conventions.
 
 Proposed approach:
+
 * Use `GrpcServerFactoryCustomizer`
 * Allow users to conditionally apply filters
 
@@ -42,8 +44,9 @@ Proposed approach:
 
 Maintaining separate host/port properties has caused issues (e.g., Redis support).
 
-Proposed approach:
-* Use only `address`
+Solution:
+
+* Use `address` to mean `InetAddress` (not the port)
 
 Example:
 
@@ -52,7 +55,8 @@ Example:
 spring:
   grpc:
     server:
-      address: "${my-grpc-host}:${my-grpc-port}"
+      address: ${my-grpc-ip-address}
+      port: ${my-grpc-port}
 ----
 
 == Distinct GrpcServletRegistration Class
@@ -60,12 +64,14 @@ spring:
 Spring Boot will introduce `GrpcServletRegistration` instead of using `DynamicRegistrationBean`.
 
 Benefits:
+
 * Better auto-configuration control
 * Ability to stop configuration when existing beans are detected
 
 == Internal Condition and Auto-Configuration Updates
 
 Changes include:
+
 * Consolidating auto-configuration classes
 * Replacing custom conditions
 
@@ -79,7 +85,8 @@ No expected user impact unless excluding configurations.
 spring:
   grpc:
     server:
-      address: "*:9090"
+      address: "*"
+      port: 9090
       shutdown:
         grace-period: 30s
       inbound:
@@ -168,25 +175,30 @@ spring:
 === Automatic Scanning
 
 Original behavior:
+
 * Automatically scans `.proto` generated classes
 
 Proposed approach:
+
 * Use `@ImportGrpcClients`
 
 === Anemic Properties
 
 Current `GrpcClientProperties` contains logic (e.g., `getChannel` mutates state).
 
-Proposed:
+Solution:
+
 * Keep properties simple (anemic)
 * Move logic to mapper classes
 
 === GrpcClientDefaultServiceConfigCustomizer
 
 Problem:
+
 * Cannot merge multiple `defaultServiceConfig` customizers
 
 Solution:
+
 * Introduce `GrpcClientDefaultServiceConfigCustomizer`
 * Allows mutation before final application
 
@@ -198,9 +210,10 @@ Problems with generic `service-config`:
 * No type safety
 * Conversion issues (e.g., durations)
 
-Proposed:
+Solution:
+
 * Remove generic map
-* Use strongly typed configuration or customizers
+* Use strongly typed configuration or customizers (`GrpcClientDefaultServiceConfigCustomizer`)
 
 === Property Restructuring
 
@@ -275,9 +288,11 @@ Original approach:
 * Extend in-process factories
 
 Problem:
+
 * Confusion with production customizers
 
 Solution:
+
 * Introduce:
   * `TestGrpcChannelFactory`
   * `TestGrpcServerFactory`
