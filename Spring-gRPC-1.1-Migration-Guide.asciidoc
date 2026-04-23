@@ -1,3 +1,5 @@
+:spring-boot-grpc-docs: https://docs.spring.io/spring-boot/4.1/reference/io/grpc.html
+
 This document is meant to help you migrate your application to Spring gRPC 1.1.
 
 NOTE: This is a preview draft of the migration guide. It will be completed when Spring gRPC 1.1 is released.
@@ -20,11 +22,20 @@ The Spring Boot starters have moved from Spring gRPC into Spring Boot as follows
 | Removed - see <<servlet-server>> section below
 |===
 
+In addition there are now test starters shipped as part of Spring Boot:
+
+|===
+| Name
+| `org.springframework.boot:spring-boot-starter-grpc-client-test`
+
+| `org.springframework.boot:spring-boot-starter-grpc-client-test`
+|===
+
 [[servlet-server]]
 == Servlet Server
 
 To use your servlet container as a gRPC server you must now explicitly set the `server.http2.enabled` property to `true` and include the required dependencies as the `org.springframework.grpc:spring-grpc-server-web-spring-boot-starter` no longer exists.
-Follow the steps in the https://docs.spring.io/spring-grpc/reference/server.html#_servlet_server[Servlet Server] section of the reference docs.
+Follow the steps in the {spring-boot-grpc-docs}#io.grpc.server.servlet[Servlet Server] section of the Spring Boot reference docs.
 
 == ServerInterceptorFilter and ServerServiceDefinitionFilter Beans
 
@@ -33,51 +44,44 @@ In Spring gRPC 1.0:
 * Applied to in-process servers
 * Not applied to regular servers
 
-This is inconsistent with Spring Boot conventions.
-
-Proposed approach:
-
-* Use `GrpcServerFactoryCustomizer`
-* Allow users to conditionally apply filters
+This is inconsistent with Spring Boot conventions so when migrating you should use a `GrpcServerFactoryCustomizer` to apply filters.
 
 == Host/Port/Address Properties
 
-Maintaining separate host/port properties has caused issues (e.g., Redis support).
+With Spring Boot there are only `address` (an `InetAddress) and `port` (an integer) properties available to configure gRPC.
+The `host` property has not been migrated.
 
-Solution:
-
-* Use `address` to mean `InetAddress` (not the port)
-
-Example:
+If you previously configured your project as follows:
 
 [source,yaml]
 ----
 spring:
   grpc:
     server:
-      address: ${my-grpc-ip-address}
-      port: ${my-grpc-port}
+      address: 192.168.1.1:1234
+----
+
+
+You should adapt it to:
+
+[source,yaml]
+----
+spring:
+  grpc:
+    server:
+      address: 192.168.1.1
+      port: 1234
 ----
 
 == Distinct GrpcServletRegistration Class
 
-Spring Boot will introduce `GrpcServletRegistration` instead of using `DynamicRegistrationBean`.
+Spring Boot introduces a `GrpcServletRegistration` instead of using `DynamicRegistrationBean`.
+If you previously used a `DynamicRegistrationBean` to register your gRPC servlet, you should switch to `GrpcServletRegistration` so that auto-configuration can detect it.
 
-Benefits:
-
-* Better auto-configuration control
-* Ability to stop configuration when existing beans are detected
-
-== Internal Condition and Auto-Configuration Updates
-
-Changes include:
-
-* Consolidating auto-configuration classes
-* Replacing custom conditions
-
-No expected user impact unless excluding configurations.
 
 == Property Restructuring
+
+Server properties have been restructured a little and you may need to adapt.
 
 .New server properties
 [source,yaml]
@@ -174,48 +178,17 @@ spring:
 
 === Automatic Scanning
 
-Original behavior:
-
-* Automatically scans `.proto` generated classes
-
-Proposed approach:
-
-* Use `@ImportGrpcClients`
-
-=== Anemic Properties
-
-Current `GrpcClientProperties` contains logic (e.g., `getChannel` mutates state).
-
-Solution:
-
-* Keep properties simple (anemic)
-* Move logic to mapper classes
+Spring gRPC 1.0 Automatically scaned for `.proto` generated classes.
+Spring Boot not longer does this and you should use explicit `@ImportGrpcClients` annotations.
 
 === GrpcClientDefaultServiceConfigCustomizer
 
-Problem:
-
-* Cannot merge multiple `defaultServiceConfig` customizers
-
-Solution:
-
-* Introduce `GrpcClientDefaultServiceConfigCustomizer`
-* Allows mutation before final application
-
-=== Service Config Properties
-
-Problems with generic `service-config`:
-
-* Poor relaxed binding support
-* No type safety
-* Conversion issues (e.g., durations)
-
-Solution:
-
-* Remove generic map
-* Use strongly typed configuration or customizers (`GrpcClientDefaultServiceConfigCustomizer`)
+Merging multiple `defaultServiceConfig` customizers is difficult when just using a `GrpcChannelFactoryCustomizer` because the last customizer wins.
+To solve this, Spring Boot introduces a `GrpcClientDefaultServiceConfigCustomizer` that allows many customizers to mutate the `defaultServiceConfig` before it is set.
 
 === Property Restructuring
+
+Client properties have been restructured a little and you may need to adapt.
 
 .New client properties
 [source,yaml]
@@ -280,44 +253,63 @@ spring:
       defaultStubFactory:
 ----
 
+=== Service Config Properties
+
+Service config properties were previously coerced from the underling application properties into a from supported by gRPC.
+In Spring Boot, they are now strongly typed.
+
+See `org.springframework.boot.grpc.client.autoconfigure.ServiceConfig` for details.
+
 == Testing
-
-=== Test Specific Factory Classes
-
-Original approach:
-* Extend in-process factories
-
-Problem:
-
-* Confusion with production customizers
-
-Solution:
-
-* Introduce:
-  * `TestGrpcChannelFactory`
-  * `TestGrpcServerFactory`
-
-=== Removal of ContextCustomizerFactory
-
-* Remove `InProcessTransportContextCustomizerFactory`
-* Simplify via property tweaks
 
 === Class Renames
 
+The following classes have been renamed:
+
 * `@AutoConfigureInProcessTransport` → `@AutoConfigureTestGrpcTransport`
 * `@LocalGrpcPort` → `@LocalGrpcServerPort`
+
+=== Test Specific Factory Classes
+
+Tests now use a custom `GrpcServerFactory` to create in-process channels rather than using `InProcessGrpcServerFactory`.
+This helps keep `InProcessGrpcServerFactory` for user code and allow better detection of then a factory is for test purposes.
+
+
+=== Removal of InProcessTransportContextCustomizerFactory
+
+The above means that `InProcessTransportContextCustomizerFactory` is not longer needed.
+It has not been migrated to Spring Boot.
+
 
 == Health Check
 
 === Removing Actuator Dependency
 
-* Use core health indicator support
-* Avoid actuator dependency
+The gRPC health check feature has been reworked to build directly on Spring Boot's `HealthIndicator` classes rather than building on HTTP actuator endpoints.
+This means that you can have health checking without needing actuator.
+
+You may need to update your health properties to directly reference the indicators you wish to use.
+For example:
+
+[source,yaml]
+----
+spring:
+  grpc:
+    server:
+      health:
+        service:
+          myservice:
+            include:
+            - db
+            - redis
+----
+
+See {spring-boot-grpc-docs}#io.grpc.server.health[the Spring Boot gRPC health documentation] for more details.
 
 === Scheduler Use
 
-* Use shared task scheduler
-* Align with Spring Integration
+The scheduler backing gRPC health is now the standard Spring Boot shared scheduler.
+This should have no impact on typical applications.
 
 == Observation
 
@@ -325,9 +317,12 @@ No significant changes.
 
 == Security
 
-TBD
+Security support has been simplified a little during the migration to Spring Boot.
+Please see {spring-boot-grpc-docs}#io.grpc.server.security[the security section] of the Spring Boot reference documentation for details.
 
-== Other
+=== SSL Support
 
-TBD
+Some SSL properties have been renamed or simplified.
+You may need to update your `application.properties` or `application.yaml` file.
 
+For details of the new properties please see the {spring-boot-grpc-docs}#io.grpc.client.ssl[client SSL] and {spring-boot-grpc-docs}#io.grpc.server.ssl[server SSL] documentation.
