@@ -31,6 +31,19 @@ In addition there are now test starters shipped as part of Spring Boot:
 | `org.springframework.boot:spring-boot-starter-grpc-client-test`
 |===
 
+[[reactor-stub]]
+== Pin `reactor-grpc-stub` version
+
+The optional `com.salesforce.servicelibs:reactor-grpc-stub` dependency is no longer version-managed by the Spring Boot parent and requires an explicit version. For Maven users this could be:
+
+```xml
+<dependency>
+    <groupId>com.salesforce.servicelibs</groupId>
+    <artifactId>reactor-grpc-stub</artifactId>
+    <version>1.2.4</version>
+</dependency>
+```
+
 [[servlet-server]]
 == Servlet Server
 
