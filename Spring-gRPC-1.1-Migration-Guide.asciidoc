@@ -28,7 +28,7 @@ In addition there are now test starters shipped as part of Spring Boot:
 | Name
 | `org.springframework.boot:spring-boot-starter-grpc-client-test`
 
-| `org.springframework.boot:spring-boot-starter-grpc-client-test`
+| `org.springframework.boot:spring-boot-starter-grpc-server-test`
 |===
 
 [[reactor-stub]]
